@@ -22,9 +22,31 @@ import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/ex
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import Config from 'resource:///org/gnome/shell/misc/config.js';
 
 import {Scraper} from './scraper.js';
 import {Bar} from './bar.js';
+
+// ---------------------------------------------------------------------------
+// StBoxLayout orientation across shell versions
+// ---------------------------------------------------------------------------
+
+// The `vertical` property of St widgets is deprecated since GNOME 48 and
+// removed in 51; from 48 on the layout orientation must be given via the
+// `orientation` property with a Clutter.Orientation value. On shells 45–47
+// the new property exists on Clutter.Actor but is *ignored* by the layout
+// (only the legacy `vertical` convenience property drives the layout), so
+// branch on the shell version rather than blindly switching.
+const ORIENTATION_SHELL = 48; // first shell where orientation takes effect
+const shellMajor = Number.parseInt(Config.PACKAGE_VERSION, 10);
+const useOrientation = shellMajor >= ORIENTATION_SHELL;
+
+function vbox(params = {}) {
+    const orientation = useOrientation
+        ? {orientation: Clutter.Orientation.VERTICAL}
+        : {vertical: true};
+    return new St.BoxLayout({...orientation, ...params});
+}
 
 // ---------------------------------------------------------------------------
 // Indicator
@@ -85,11 +107,7 @@ class Indicator extends PanelMenu.Button {
             reactive: false,
             can_focus: false,
         });
-        this._headerBin = new St.BoxLayout({
-            vertical: true,
-            x_expand: true,
-            y_expand: false,
-        });
+        this._headerBin = vbox({x_expand: true, y_expand: false});
         this._headerItem.add_child(this._headerBin);
         this.menu.addMenuItem(this._headerItem);
 
@@ -97,11 +115,7 @@ class Indicator extends PanelMenu.Button {
             reactive: false,
             can_focus: false,
         });
-        this._sessionBin = new St.BoxLayout({
-            vertical: true,
-            x_expand: true,
-            y_expand: false,
-        });
+        this._sessionBin = vbox({x_expand: true, y_expand: false});
         this._sessionItem.add_child(this._sessionBin);
         this.menu.addMenuItem(this._sessionItem);
 
@@ -109,11 +123,7 @@ class Indicator extends PanelMenu.Button {
             reactive: false,
             can_focus: false,
         });
-        this._weeklyBin = new St.BoxLayout({
-            vertical: true,
-            x_expand: true,
-            y_expand: false,
-        });
+        this._weeklyBin = vbox({x_expand: true, y_expand: false});
         this._weeklyItem.add_child(this._weeklyBin);
         this.menu.addMenuItem(this._weeklyItem);
 

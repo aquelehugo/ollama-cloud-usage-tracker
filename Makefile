@@ -8,7 +8,11 @@
 # Targets:
 #   make test           run the gnome/ test suite
 #   make schemas        (re)compile GSettings schemas
-#   make install        install the GNOME extension as a symlink to the repo
+#   make install        install the GNOME extension as a private copy (safe:
+#                       Uninstall/Reset in the shell cannot touch the repo)
+#   make install-link   dev-mode symlink install — live edits, but DANGEROUS
+#                       (shell Uninstall/delete follows the symlink; this
+#                       destroyed gnome/ once already)
 #   make enable         enable the GNOME extension via gnome-extensions
 #   make zip            build a distributable GNOME extension zip (bakes cli/ in)
 #   make bin            ~/.local/bin wrapper for the CLI (used by plasma discovery)
@@ -33,7 +37,7 @@ PLASMAROOT         := $(HOME)/.local/share/plasma/plasmoids
 INSTALLEDPLASMA    := $(PLASMAROOT)/$(PLASMA_ID)
 SCHEMAXML           := $(GNOME)/schemas/org.gnome.shell.extensions.ollama-cloud-usage-tracker.gschema.xml
 
-.PHONY: help test schemas install enable zip clean bin install-plasma uninstall-plasma panel-add panel-remove zip-plasma test-plasma check-deps
+.PHONY: help test schemas install install-link enable zip clean bin install-plasma uninstall-plasma panel-add panel-remove zip-plasma test-plasma check-deps
 
 # Verify the shared CLI core can actually run on this machine: shell
 # binaries and the GJS typelibs (GLib/Gio/Soup/Secret) the CLI needs.
@@ -68,23 +72,48 @@ test:
 schemas: $(SCHEMAXML)
 	glib-compile-schemas $(GNOME)/schemas
 
-# Install for development: the extensions dir holds a symlink to the
-# repo checkout, so edits take effect on the next shell reload ("make
-# install" again does nothing stale). The runtime needs the shared
-# modules relative to the extension dir — that resolves through
-# gnome/cli -> ../cli inside the checkout.
+# Install a private COPY of the extension into the extensions dir, same file
+# set as the distributable zip (cli/ baked in as real files, no tests). NOT a
+# symlink by design: GNOME Shell's "Uninstall"/"Reset" (Extensions app,
+# Extension Manager, D-Bus) recursively deletes the installed directory and
+# GIO follows symlinks — when the install was a symlink to this repo's
+# gnome/, that deleted every file in the checkout (happened 2026-11-25).
+# Edits therefore need a re-run of "make install" plus a shell reload.
 install: schemas
 	@mkdir -p $(EXTROOT); \
 	if [ -L "$(EXTDIR)" ]; then \
 		rm -f "$(EXTDIR)"; \
-	elif [ -e "$(EXTDIR)" ]; then \
+	elif [ -d "$(EXTDIR)" ]; then \
+		bak="$(EXTDIR).bak-$$(date +%Y%m%d%H%M%S)"; \
+		echo "Existing install found; moving to $$bak"; \
+		mv "$(EXTDIR)" "$$bak"; \
+	fi; \
+	mkdir -p "$(EXTDIR)/cli"; \
+	cp $(GNOME)/bar.js $(GNOME)/extension.js $(GNOME)/metadata.json \
+		$(GNOME)/prefs.js $(GNOME)/scraper.js $(GNOME)/README.md \
+		$(GNOME)/ollama-icon.png $(ROOT)/LICENSE "$(EXTDIR)/"; \
+	cp -r $(GNOME)/schemas "$(EXTDIR)/schemas"; \
+	cp -L $(CLI)/usage.js $(CLI)/cookies.js $(CLI)/crypto.js $(CLI)/pbkdf2.js "$(EXTDIR)/cli/"; \
+	echo "Installed (private copy): $(EXTDIR)"; \
+	echo "Edits need a re-run of 'make install'; reload = log out/in (Wayland)"
+
+# Old live-editing install: symlink the repo checkout so edits apply on the
+# next shell reload. Keep for convenience, but understand the risk: anything
+# in the shell that deletes the extension directory (Uninstall in the
+# Extensions app / Extension Manager, shell D-Bus uninstall) follows the
+# symlink and wipes gnome/ inside this repository.
+install-link: schemas
+	@mkdir -p $(EXTROOT); \
+	if [ -L "$(EXTDIR)" ]; then \
+		rm -f "$(EXTDIR)"; \
+	elif [ -d "$(EXTDIR)" ]; then \
 		bak="$(EXTDIR).bak-$$(date +%Y%m%d%H%M%S)"; \
 		echo "Existing directory-copy install found; moving to $$bak"; \
 		mv "$(EXTDIR)" "$$bak"; \
 	fi; \
 	ln -s "$(GNOME)" "$(EXTDIR)"; \
-	echo "Installed: $(EXTDIR) -> $(GNOME)"; \
-	echo "If it was already running, restart GNOME Shell (Wayland: log out/in; X11: Alt+F2 → r)"
+	echo "Installed (SYMLINK): $(EXTDIR) -> $(GNOME)"; \
+	echo "WARNING: Uninstall/Reset in shell GUIs deletes through this symlink into the repo"
 
 enable:
 	gnome-extensions enable $(UUID)

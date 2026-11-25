@@ -11,7 +11,7 @@ monorepo ships three surfaces built on **one shared implementation**:
   Zen / Firefox), Chromium Safe Storage decryption (libsecret + PBKDF2
   + AES), the HTTP fetch of `ollama.com/settings`, and the HTML usage
   parser.
-- **`gnome/`** — a GNOME Shell 45–47 extension that puts live quota
+- **`gnome/`** — a GNOME Shell 45–51 extension that puts live quota
   bars in the top panel with a detailed popup, pace colouring and
   preferences. It **depends on the CLI's modules** and must not carry
   its own copy of the logic.
