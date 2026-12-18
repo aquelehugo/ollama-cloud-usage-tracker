@@ -22,7 +22,9 @@ import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/ex
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import Config from 'resource:///org/gnome/shell/misc/config.js';
+// config.js only provides named exports (no default) on every supported
+// shell (verified upstream: 45.0 template and 51.1 both `export const`).
+import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 
 import {Scraper} from './scraper.js';
 import {Bar} from './bar.js';
@@ -38,7 +40,7 @@ import {Bar} from './bar.js';
 // (only the legacy `vertical` convenience property drives the layout), so
 // branch on the shell version rather than blindly switching.
 const ORIENTATION_SHELL = 48; // first shell where orientation takes effect
-const shellMajor = Number.parseInt(Config.PACKAGE_VERSION, 10);
+const shellMajor = Number.parseInt(PACKAGE_VERSION, 10);
 const useOrientation = shellMajor >= ORIENTATION_SHELL;
 
 function vbox(params = {}) {
